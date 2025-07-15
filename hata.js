@@ -20,6 +20,7 @@ $(function()
         { id:11,displayName:"ﾚﾌｨｽﾗ", color:"bisque", fontColor:"black" },
         { id:12,displayName:"ﾐｷﾞｽｼ", color:"mediumpurple", fontColor:"white" },
         { id:13,displayName:"ﾍﾞﾚﾌｧ", color:"gray", fontColor:"white" },
+        { id:14,displayName:"ｴｽｿﾍﾞ", color:"powderblue", fontColor:"black" },
         // { displayName:"黄緑", color:"yellowgreen", fontColor:"black" },
         // { displayName:"うす紫", color:"mediumpurple", fontColor:"white" },
         // { displayName:"水", color:"skyblue", fontColor:"black" },
