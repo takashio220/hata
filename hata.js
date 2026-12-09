@@ -1,473 +1,872 @@
-$(function()
-{
-    //はたの色設定
-    //生徒によって使うハタの色の順序が違ってくることに対応。
-    // hataBase: 表示できる色全種
-    // enabledHataOrder[]: cookieを読み込んでhataBaseからhataに使用する色をコピーするのに使う
-    // colorは、webカラー用のカラーネームを使用(カラーコードだとハイライト表示処理でエラー)
-    const hataBase = [
-        { id:0, displayName:"赤", color:"red", fontColor:"white" },
-        { id:1, displayName:"黄", color:"yellow", fontColor:"black" },
-        { id:2, displayName:"青", color:"blue", fontColor:"white" },
-        { id:3, displayName:"黒", color:"black", fontColor:"white" },
-        { id:4, displayName:"緑", color:"green", fontColor:"white" },
-        { id:5, displayName:"ｵﾚﾝｼﾞ", color:"orange", fontColor:"black" },
-        { id:6, displayName:"紫", color:"purple", fontColor:"white" },
-        { id:7, displayName:"ﾋﾟﾝｸ", color:"pink", fontColor:"black" },
-        { id:8, displayName:"茶", color:"brown", fontColor:"white" },
-        { id:9, displayName:"ﾗﾁｽﾐ", color:"whitesmoke", fontColor:"black" },
-        { id:10,displayName:"ﾗﾁｽﾐ", color:"yellowgreen", fontColor:"black" },
-        { id:11,displayName:"ﾚﾌｨｽﾗ", color:"bisque", fontColor:"black" },
-        { id:12,displayName:"ﾐｷﾞｽｼ", color:"mediumpurple", fontColor:"white" },
-        { id:13,displayName:"ﾍﾞﾚﾌｧ", color:"gray", fontColor:"white" },
-        { id:14,displayName:"ｴｽｿﾍﾞ", color:"powderblue", fontColor:"black" },
-        // { displayName:"黄緑", color:"yellowgreen", fontColor:"black" },
-        // { displayName:"うす紫", color:"mediumpurple", fontColor:"white" },
-        // { displayName:"水", color:"skyblue", fontColor:"black" },
-    ];
+(() => {
+    "use strict";
 
-    // 初期状態は5色にしておく
-    const defaultEnabledHataOrder = [0,1,2,3,4];
-    let enabledHataOrder = defaultEnabledHataOrder;
+    // =========================================================================
+    // 定数・マスタデータ
+    // =========================================================================
 
-    const janNums = [ 10,11,12,13,15,16,17,18,20,21,22,23,25 ]; //じゃーんの回数候補
-    let janDefaultIndex = 5; //じゃーんのデフォルトの回数(janNumsのindexを指定)
-    const lessonIds = [ "①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪", "⑫", "⑬", "⑭" ]; //各レッスンにつける記号番号
-    //[...Array(14).keys()].map(i=>`(${++i})`); //適当な連番にしたいときはこんな感じで何個でもいける
-    const lessonNum = lessonIds.length; //何セット分出力するか
-    const printLessonNum = 14; //印刷するレッスン回数(14でピッタリA4ヨコ)
-    const dateTimeHtml = "　  /　　(　　)<br/>AM/PM　　 ： 　"; //日時書き込み蘭(印刷用)
+    const HATA_BASE = Object.freeze([
+        { id: 0, displayName: "赤", color: "red", fontColor: "white" },
+        { id: 1, displayName: "黄", color: "yellow", fontColor: "black" },
+        { id: 2, displayName: "青", color: "blue", fontColor: "white" },
+        { id: 3, displayName: "黒", color: "black", fontColor: "white" },
+        { id: 4, displayName: "緑", color: "green", fontColor: "white" },
+        { id: 5, displayName: "ｵﾚﾝｼﾞ", color: "orange", fontColor: "black" },
+        { id: 6, displayName: "紫", color: "purple", fontColor: "white" },
+        { id: 7, displayName: "ﾋﾟﾝｸ", color: "pink", fontColor: "black" },
+        { id: 8, displayName: "茶", color: "brown", fontColor: "white" },
+        { id: 9, displayName: "ﾗﾁｽﾐ", color: "whitesmoke", fontColor: "black" },
+        { id: 10, displayName: "ﾗﾁｽﾐ", color: "yellowgreen", fontColor: "black" },
+        { id: 11, displayName: "ﾚﾌｨｽﾗ", color: "bisque", fontColor: "black" },
+        { id: 12, displayName: "ﾐｷﾞｽｼ", color: "mediumpurple", fontColor: "white" },
+        { id: 13, displayName: "ﾍﾞﾚﾌｧ", color: "gray", fontColor: "white" },
+        { id: 14, displayName: "ｴｽｿﾍﾞ", color: "powderblue", fontColor: "black" },
+    ]);
 
-    const lessonModeIndexFlag = { kouhan:-1 }; //レッスン生成時にnewSoundIndexを計算するためのフラグ
-    const lessonModes = [
-        { name:"練習1(後半に1回)", index:lessonModeIndexFlag.kouhan, count:1 },
-        { name:"練習2(後半で2回)", index:lessonModeIndexFlag.kouhan, count:2 },
-        { name:"練習3(先頭以外で2回)", index:1, count:2 },
-        { name:"練習4(先頭以外で3回)", index:1, count:3 },
-        { name:"練習5(先頭以外で均等)", index:1, count:0 },
-        { name:"練習6(ランダム)", index:0, count:0 },
-    ];
+    const DEFAULT_ENABLED_HATA_ORDER = Object.freeze([0, 1, 2, 3, 4]);
+    const JAN_NUMS = Object.freeze([10, 11, 12, 13, 15, 16, 17, 18, 20, 21, 22, 23, 25]);
+    const MAX_JAN_NUM = Math.max(...JAN_NUMS);
+    const DEFAULT_JAN_NUM = 16;
 
-    //音声ファイルのリスト
-    //各色ごとに複数のファイル想定-->ランダムに再生
-    // const wavDir = "wav/";
-    // const wavFiles =
-    // [
-    //     { color:"red", files: [{ path:"red1.wav" }, { path:"red2.wav" }] },
-    //     { color:"yellow", files: [{ path:"yellow1.wav" }, { path:"yellow2.wav" }] },
-    //     { color:"blue", files: [{ path:"blue1.wav" }, { path:"blue2.wav" }] },
-    //     { color:"black", files: [{ path:"black1.wav" }, { path:"black2.wav" }] },
-    // ];
+    const LESSON_IDS = Object.freeze([
+        "①", "②", "③", "④", "⑤", "⑥", "⑦",
+        "⑧", "⑨", "⑩", "⑪", "⑫", "⑬", "⑭",
+    ]);
+    const PRINT_LESSON_NUM = 14; // A4横1ページに収まるレッスン数
+    const DATE_TIME_HTML = "　  /　　(　　)<br />AM/PM　　 ： 　";
 
-    // 内部で使う変数
-    let janNum = 10; //じゃーんの回数->janNumsから選ばれる
-    let newSoundIndex = 0; //新しい音がこのindex以降に入ってもよい
-    let newSoundCount = 0; //新しい音がでる回数(0のときは他の音と均等にする)
-    let highlightedHataId = ""; //現在ハイライト中のはたのbackgroundColor
-    let mt = new MersenneTwister(); //乱数(メルセンヌツイスター)
-    let previousJanNum = janNum; //レッスンが生成されたときのjanNumを記憶
+    const LESSON_MODES = Object.freeze([
+        { name: "練習1(後半に1回)", startRule: "secondHalf", count: 1 },
+        { name: "練習2(後半で2回)", startRule: "secondHalf", count: 2 },
+        { name: "練習3(先頭以外で2回)", startRule: "afterFirst", count: 2 },
+        { name: "練習4(先頭以外で3回)", startRule: "afterFirst", count: 3 },
+        { name: "練習5(先頭以外で均等)", startRule: "afterFirst", count: 0 },
+        { name: "練習6(ランダム)", startRule: "anywhere", count: 0 },
+    ]);
 
-    // cookieをJSONで保存
-    $.cookie.json = true;
+    const STORAGE_KEY = "hata_settings_v2";
 
-    //はたの候補を並べる
-    function initHataButtons()
-    {
-        //空にする
-        $('#hataColors').empty();
-        $('#hiddenHataColors').empty();
+    // =========================================================================
+    // 乱数・レッスン生成（純粋関数）
+    // =========================================================================
 
-        //closure
-        function appendHataColor(n)
-        {
-            //enabledHataOrderの要素にiが含まれればハタ候補、それ以外は設定画面に振り分け
-            $( enabledHataOrder.indexOf(n)>=0 ? "#hataColors" : "#hiddenHataColors" ).append(
-                $("<span>", {class:`hataKouho ${hataBase[n].color}`,id:`color${n}`,value:n})
-                .append( $("<label>", {for:`hc${n}`,text:hataBase[n].displayName}) ));
-            $(`#color${n}`).css({
-                "background-color": hataBase[n].color,
-                "color": hataBase[n].fontColor,
-                "border": `1px solid ${hataBase[n].borderColor}`});
+    /**
+     * バイアスのない一様乱数 [0, max) を返す
+     */
+    function randomInt(max) {
+        if (max <= 1) return 0;
+        const limit = Math.floor(0x100000000 / max) * max;
+        const buf = new Uint32Array(1);
+        let value;
+        do {
+            crypto.getRandomValues(buf);
+            value = buf[0];
+        } while (value >= limit);
+        return value % max;
+    }
+
+    /**
+     * Fisher-Yates アルゴリズムによる非破壊シャッフル
+     */
+    function shuffle(source) {
+        const arr = [...source];
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = randomInt(i + 1);
+            [arr[i], arr[j]] = [arr[j], arr[i]];
         }
-
-        //最初に有効になっているハタ候補を並べる
-        for(let e in enabledHataOrder){ appendHataColor(enabledHataOrder[e]); }
-
-        //無効になっているハタ候補は順番に並べる
-        for(let h=0; h<hataBase.length; h++)
-        {
-            if( enabledHataOrder.indexOf(h)<0 ){ appendHataColor(h); }
-        }
+        return arr;
     }
 
-    //じゃーんラジオを並べる
-    function initJanNumButtons()
-    {
-        //buttonでラジオを表示
-        for(let j of janNums){
-            $("#janButtons").append($("<button>",{type:"button",value:j,class:"janNumButton",text:`${j}回`}));
-        }
-        //文字に色をつける
-        $("button.janNumButton[value='10']").addClass("fontOrange");
-        $("button.janNumButton[value='11']").addClass("fontBlue");
-        $("button.janNumButton[value='12']").addClass("fontBlue");
-        $("button.janNumButton[value='13']").addClass("fontBlue");
-        $("button.janNumButton[value='15']").addClass("fontBlue");
-        $("button.janNumButton[value='21']").addClass("fontGreen");
-        $("button.janNumButton[value='22']").addClass("fontGreen");
-        $("button.janNumButton[value='23']").addClass("fontGreen");
-        $("button.janNumButton[value='25']").addClass("fontGreen");
-
-        //イベントハンドラ
-        $(".janNumButton").click(function(){
-            $(".janNumButton").removeClass("active");
-            $(this).addClass("active");
-            janNum = parseInt($(this).val());
-        });
-
-        //じゃーん回数ボタンのデフォルトを反映
-        $(`button[value='${janNums[janDefaultIndex]}']`).trigger("click");
+    /**
+     * 0..n-1 から重複なく k 個を選ぶ
+     */
+    function pickWithoutReplacement(n, k) {
+        const pool = Array.from({ length: n }, (_, idx) => idx);
+        return shuffle(pool).slice(0, k);
     }
 
-    //配列をシャッフルする関数
-    function shuffle(a){ return a.sort( () => mt.nextInt(0,2)-1); }
-    
-    //[0,1,･･･,(n-1)]の配列からk個重複無くとりだす
-    function nCk(n, k){ return shuffle([...Array(n).keys()]).slice(0, k); }
+    /**
+     * 0..n-1 の整数を均等に合計 k 個含むシャッフル済み配列を作る。
+     * firstIndex が指定された場合、先頭要素を firstIndex に固定する。
+     */
+    function createBalancedIndexArray(n, k, firstIndex = null) {
+        if (k <= 0) return [];
+        if (n <= 1) return Array(k).fill(0);
 
-    //index配列からhata配列への変換
-    function mapIndexToHataArray(i){ return i.map(v => hataBase[enabledHataOrder[v]]); }
+        const q = Math.trunc(k / n);
+        const r = k % n;
+        const result = [];
 
-    //0...n-1までの数をk個、「均等に」持つ配列を作成する(シャッフル済)。
-    //配列の先頭の要素がiであるものをreturnできる(オプション)
-    function getIndexArray(n, k, i=null)
-    {
-        if(n==1){ return Array(k).fill(0); }
-        let a = [];
-        let q = Math.trunc(k/n);
-        let r = k % n;
-        if(q > 0){ a = Array(q).fill( [...Array(n).keys()] ); }
-        if(r > 0){ Array.prototype.push.apply(a, nCk(n, r) ); }
-        //先頭要素の指定が無ければshuffleしてreturnでOK
-        if(i==null){ return shuffle(a.flat()); }
-        //先頭要素の指定があれば、それを1個取り出して先頭に置き、残りをshuffleして結合
-        else {
-            a = a.flat();
-            let b = a.splice(a.indexOf(i),1);
-            if(b.length==0){ return a; } //指定の色が見つからないときには放置する仕様
-            else{ return [i, ...shuffle(a)]; }
-        }
-    }
-
-    //１レッスン分のはた配列を生成
-    // firstHataId: 1個目の音をhataBase[index]で指定できる。nullなら指定なし
-    function getLesson1(firstHataId)
-    {
-        //1色だけのときはべた塗りのレッスンをreturn(バグ回避)
-        if(enabledHataOrder.length==1){ return Array(janNum).fill(hataBase[0]); }
-        //完全にランダム化するときはそのまま返す
-        if(newSoundCount==0 && newSoundIndex==0){ return mapIndexToHataArray(getIndexArray(enabledHataOrder.length,janNum,firstHataId)); }
-
-        //最初に各はたが何回でるかを決めておく。
-        //i:順番はランダムでないが、各音の回数は整っているindex配列にする。
-        //newSoundIndexによって、適当に切り貼りとシャッフルを行って完成させる。
-        let i = (newSoundCount>0)
-            ? ((firstHataId == enabledHataOrder.length-1)
-                ? [...getIndexArray(enabledHataOrder.length-1,janNum-newSoundCount), ...Array(newSoundCount).fill(enabledHataOrder.length-1)]
-                : [...getIndexArray(enabledHataOrder.length-1,janNum-newSoundCount,firstHataId), ...Array(newSoundCount).fill(enabledHataOrder.length-1)] )
-            : getIndexArray(enabledHataOrder.length,janNum,firstHataId);
-        //うまく並べ替えてnewSoundIndex番目以降に新しい音が出るようにする。
-        //実用上は問題なさそうだが、newSoundIndexとnewSoundCountを無茶な設定にするとバグるので必要なら修正を。
-        i.splice(i.indexOf(firstHataId),1); //iからvalue:firstHataIdの要素を1個取り除く
-        const c = i.filter(v => v == enabledHataOrder.length-1).length; //2番目以降での新しい音の個数を記録しておく
-        let j = shuffle(i.filter(v => v < enabledHataOrder.length-1)); //新しい音を一旦取り除く
-        //newSoundIndex以降に新しい音が出るように並べる
-        //最初の指定色、newSoundIndex個の新しくない色、残りの新しい色を含んだものを並べて完成
-        let k = [
-            firstHataId,
-            ...j.slice(0,newSoundIndex-1),
-            ...shuffle([...j.slice(newSoundIndex-1), ...Array(c).fill(enabledHataOrder.length-1)]) ];
-        return mapIndexToHataArray(k);
-    }
-
-    //先頭の音が均等になるようにレッスン全体の配列を作る
-    //return: lesson hata array × レッスン数分の配列
-    function getLessons()
-    {
-        //完全なランダムモード以外では、先頭に新しい色を入れないことにしている。
-        //1色設定の時はバグ回避のためそのままにしておく
-        const hcn = (newSoundIndex == 0 || enabledHataOrder.length == 1) ? enabledHataOrder.length : enabledHataOrder.length - 1;
-        return getIndexArray(hcn,lessonNum).map( v => getLesson1(v) );
-    }
-
-    //全レッスン分のテーブル行を作成
-    function showEntireLessons()
-    {
-        $("#hataLesson").empty(); //初期化
-        let l = getLessons();
-        let _list = $("<ul>", {id:"sortableLesson"});
-        for(let i in l)
-        {
-            _list.append($("<li>",{class:(i>=printLessonNum)?"noprint":""})
-                .append($("<table>",{class:"lesson",id:`tableLesson${i}`})
-                .append($("<tbody>",{id:`tbody${i}`}))));
-            let _numTr = $("<tr>",{class:"trLessonNum"})
-                .append($("<td>",{rowspan:3,class:"tdlessonNum",title:i})
-                    .append($("<div>",{class:"lessonNum",text:lessonIds[i]}))
-                    .append($("<div>",{class:"divDateTime"}).html(dateTimeHtml)) );
-            let _hataTr = $("<tr>",{class:"trHata"});
-            let _kakikomiTr = $("<tr>",{class:"trKakikomi"});
-            //arrayの個数(=janNum)の分だけ繰り返し
-            for(let j=0;j<Math.max(...janNums);j++)
-            {
-                if(j<l[i].length){
-                    _numTr.append($("<td>",{class:`tdJanNum ${l[i][j].color}`, "data-id":l[i][j].id, text:parseInt(j)+1}));
-                    let _td = $("<td>",{class:`tdHata ${l[i][j].color}`, "data-id":l[i][j].id});
-                        _td.css({ "background-color": l[i][j].color, "color": l[i][j].fontColor });
-                        _td.append($("<div>",{class:"mask",text:l[i][j].displayName}));
-                    _hataTr.append(_td);
-                }
-                else{ //janNumを超えた分は空欄を追加する(印刷用)
-                    _numTr.append($("<td>",{class:"tdJanNum tdSpace",text:parseInt(j)+1}));
-                    _hataTr.append($("<td>",{class:"tdHata tdSpace"}));
-                }
-                _kakikomiTr.append($("<td>")); //空欄の行を追加(印刷用)
+        for (let repeat = 0; repeat < q; repeat++) {
+            for (let v = 0; v < n; v++) {
+                result.push(v);
             }
-            _list.find(`#tbody${i}`).append(_numTr).append(_hataTr).append(_kakikomiTr);
         }
-        //ハンドルを追加
-        _list.find("tr.trLessonNum").append(
-            $("<td>",{rowspan:2,class:"tdHandle"}).append($("<img>",{src:"images/drag.svg"})));
-        //レッスンのtable全体を反映
-        $("#hataLesson").append(_list);
 
-        //ハタの各マスにハイライト機能を追加
-        $('.tdHata').click(function(){
-            highlightHata( hataBase[parseInt($(this).data().id)] );
-        });
-
-        //選んだレッスンtableをハイライトする
-        $(".lessonNum").click(function(){
-            $(this).closest("table").toggleClass("highlight");
-            showResetHighlightButton();
-        });
-
-        //ハイライト表示リセットボタンの機能
-        $('#resetHighlightButton').click(function(){
-            resetHataHighlight();
-            resetLessonHighlight();
-            hideResetHighlightButton();
-        });
-
-        //並べ替え可能にする
-        $("#sortableLesson").sortable({
-            handle: ".tdHandle",
-            animation: 200 });
-        $("#sortableLesson").disableSelection();
-
-        showToggleHandleButton();
-        showRefleshButton();
-        showPrintButton();
-        resetLessonHighlight();
-        resetHataHighlight();
-        hideResetHighlightButton();
-        previousJanNum = janNum;
-    }
-
-    //並び替えハンドルを表示・非表示するボタンを追加
-    //繰り返しレッスンを生成するとハンドル表示切り替えボタンが機能しなくなるので、
-    //最初の1回だけ実行する。
-    let showToggleHandleButton = (function(){
-        let executed = false;
-        return function() {
-            if (!executed) {
-                executed = true;
-                $('#buttonToggleHandle').removeClass("hidden");
-                //並び替えハンドル表示切り替えボタンの機能
-                $('#toggleHandleButton').click(function(){
-                    $(".tdHandle").toggleClass("visible");
-                });
+        if (r > 0) {
+            if (firstIndex !== null && q === 0) {
+                // k < n のときは firstIndex を確実に含め、残りを重複なく選ぶ
+                const others = Array.from({ length: n }, (_, idx) => idx)
+                    .filter((idx) => idx !== firstIndex);
+                result.push(firstIndex, ...shuffle(others).slice(0, r - 1));
+            } else {
+                result.push(...pickWithoutReplacement(n, r));
             }
-        };
-    })();
-
-    //ハイライト表示リセットボタンを追加
-    function showResetHighlightButton(){ $('#buttonResetHighlight').removeClass("hidden"); }
-
-    //ハイライト表示リセットボタンを隠す
-    function hideResetHighlightButton(){ $('#buttonResetHighlight').addClass("hidden"); }
-
-    function showRefleshButton(){ $("#buttonReflesh").removeClass("hidden"); }
-
-    function showPrintButton(){ $('#buttonPrint').removeClass("hidden"); }
-
-    //function hideRefleshButton(){ $("#buttonReflesh").addClass("hidden"); }
-
-    //ハタ色の強調表示をリセット
-    function resetHataHighlight()
-    {
-        $(".tdHata,.tdJanNum").removeClass("transparent highlight");
-        $(".tdJanNum").css({"background-color":"", "color":""});
-        highlightedHataId = "";
-    }
-
-    //レッスンのハイライト表示をリセット
-    function resetLessonHighlight()
-    {
-        $(".lesson").removeClass("highlight");
-        hideResetHighlightButton();
-    }
-
-    //クリックした色のはたをハイライトする
-    function highlightHata(h)
-    {
-
-        //現在ハイライト中の色以外がクリックされたときはハイライト色を変更
-        if(highlightedHataId != h.id)
-        {
-            //リセット
-            resetHataHighlight();
-            $('.tdHata,.tdJanNum').addClass("transparent");
-            $(`.tdHata.${h.color}[data-id="${h.id}"]`).removeClass("transparent");
-            $(`.tdHata.${h.color},.tdJanNum.${h.color}`).filter(`[data-id="${h.id}"]`).addClass("highlight");
-            $(`.tdJanNum.${h.color}[data-id="${h.id}"]`).css({"background-color":h.color,"color":h.fontColor});
-            highlightedHataId = h.id;
-        }
-        else{ resetHataHighlight(); }
-        showResetHighlightButton();
-    }
-
-    //cookieのセット
-    function setCookie(n, v)
-    {
-        $.cookie(n, v, { expires:180 });
-    }
-
-    //cookie読み出し
-    function loadCookie()
-    {
-        //じゃーん回数設定の読み込み
-        //let hdi = parseInt($.cookie("hdi"));
-        let jdi = parseInt($.cookie("jdi"));
-        //if(hdi != NaN && hdi >= 0 && hdi < hata.length ){ hataDefaultIndex = hdi; }
-        if(jdi != NaN && jdi >= 0 && jdi < janNums.length ){ janDefaultIndex = jdi }
-        //enabledHataOrder読み込み
-        let eho = $.cookie("eho");
-        if( Array.isArray(eho) )
-        {
-            //要素チェックを行いOKならenabledHataOrderにehoを入力
-            //要素がstring型だと厳密チェック(===)がかかるとエラーになるため先にparseIntしておく
-            let filtered = eho.filter(checkHataOrder);
-            if(filtered.length==0){ recoverEnabledHataOrder(); }
-            else{ enabledHataOrder = filtered.map(str => parseInt(str)); }
-        }
-        else{ recoverEnabledHataOrder(); }
-    }
-
-    // ハタ候補cookieをチェック
-    function checkHataOrder(n)
-    {
-        let m = parseInt(n);
-        return (m>=0 && m<hataBase.length);
-    }
-
-    // ハタ候補を初期設定に戻す
-    function recoverEnabledHataOrder(){ enabledHataOrder = defaultEnabledHataOrder; }
-
-    // enabledHataOrderからhata配列作成
-    function initHata()
-    {
-        enabledHataOrder.length = enabledHataOrder.length;
-    }
-
-    //練習作成ボタンを作る
-    function initLessonButtons()
-    {
-        let _dom = $();
-        lessonModes.map((m,i) => _dom = _dom.add($("<button>",{type:"button",class:"lessonMode",text:m.name,value:i})));
-        $("#rensyuButtons").empty().append(_dom);
-        //イベントハンドラを追加
-        $("button.lessonMode").click(function()
-        {
-            //loadSelectorValues();
-            let selectedMode = lessonModes[parseInt(this.value)];
-            newSoundIndex = (selectedMode.index === lessonModeIndexFlag.kouhan) ? Math.ceil(janNum/2) : selectedMode.index;
-            newSoundCount = selectedMode.count;
-            showEntireLessons();
-            setCookie("jdi", janNums.findIndex(e => e == janNum));
-            $(".lessonMode").removeClass("active");
-            $(this).addClass("active");
-        });
-    }
-
-    //メニュー機能の初期化
-    function initMenuFunctions()
-    {
-        //メインメニューの表示切り替え
-        $('#toggleMainMenu').click(function(){
-            $("#mainMenu").toggleClass("hidden");
-            $("#toggleMainMenuChevron").toggleClass("vflip");
-        });
-
-        //ハタ表示設定
-        $('#settingsButton').click(function(){
-            //表示分のハタと非表示のハタをD&Dできるようにする
-            $('.sortable_hataSettings').sortable({
-                connectWith: '.sortable_hataSettings',
-                animation: 150 });
-            $('.sortable_hataSettings').disableSelection();
-            //ボタン等表示設定
-            $('#settingsButton').addClass('hidden');
-            $('#divHiddenHataColors').removeClass('hidden');
-        });
-
-        function closeSettingsDialog()
-        {
-            //並び替え処理終了(データを処理してから破棄しないとエラーになる)
-            $('.sortable_hataSettings').sortable("destroy");
-            //ボタン等表示設定
-            $('#settingsButton').removeClass('hidden');
-            $('#divHiddenHataColors').addClass('hidden');
         }
 
-        //ハタ表示設定保存
-        $('#saveSettingsButton').click(function(){
-            //データ取得とcookie保存
-            enabledHataOrder = $('.sortable_hataSettings').sortable("toArray", { attribute:"value" }).map(str => parseInt(str));
-            if(enabledHataOrder.length==0){ recoverEnabledHataOrder(); }
-            setCookie("eho", enabledHataOrder);
-            closeSettingsDialog();
-            initHataButtons();
-        });
+        if (firstIndex === null) {
+            return shuffle(result);
+        }
 
-        //ハタ表示設定初期化
-        $('#recoverSettingsButton').click(function(){
-            recoverEnabledHataOrder();
-            setCookie("eho", enabledHataOrder);
-            closeSettingsDialog();
-            initHata();
-            initHataButtons();
-        });
-
-        //更新ボタンの処理
-        $("#refleshLesson").click(function(){
-            //設定が変更されていたら元に戻す
-            $('input:radio[name="hataColors"]').eq(enabledHataOrder.length-1).prop("checked",true);
-            $(`button.janNumButton[value='${previousJanNum}']`).trigger("click");
-            showEntireLessons();
-            hideResetHighlightButton();
-        });
-
-        //印刷ボタンの処理
-        $('#printLesson').click(function(){ window.print(); });
+        const pos = result.indexOf(firstIndex);
+        if (pos !== -1) {
+            result.splice(pos, 1);
+        }
+        return [firstIndex, ...shuffle(result)];
     }
 
-    //ページ初期化
-    loadCookie();
-    initHata();
-    initHataButtons();
-    initJanNumButtons();
-    initLessonButtons();
-    initMenuFunctions();
-});
+    /**
+     * 1レッスン分のハタ配列を生成する
+     */
+    function generateSingleLesson(enabledOrder, janNum, mode, firstSlot) {
+        const colorCount = enabledOrder.length;
+        const toHata = (slot) => HATA_BASE[enabledOrder[slot]];
 
+        // 1色のみの場合はその色で埋める（旧コードの赤固定バグを修正）
+        if (colorCount === 1) {
+            return Array(janNum).fill(toHata(0));
+        }
+
+        // 完全ランダムモード
+        if (mode.startRule === "anywhere" && mode.count === 0) {
+            return createBalancedIndexArray(colorCount, janNum, firstSlot).map(toHata);
+        }
+
+        const newSlot = colorCount - 1;
+        const newSoundStartIndex =
+            mode.startRule === "secondHalf" ? Math.ceil(janNum / 2) : 1;
+        const prefixLen = Math.min(Math.max(newSoundStartIndex - 1, 0), janNum - 1);
+
+        let restOld;
+        let newCount;
+
+        if (mode.count > 0) {
+            const maxNewSlots = Math.max(0, janNum - 1 - prefixLen);
+            newCount = Math.min(mode.count, maxNewSlots);
+            const oldSlots = createBalancedIndexArray(newSlot, janNum - newCount, firstSlot);
+            restOld = oldSlots.slice(1);
+        } else {
+            // 先頭以外で均等（練習5）
+            const allSlots = createBalancedIndexArray(colorCount, janNum, firstSlot);
+            const rest = allSlots.slice(1);
+            newCount = rest.filter((slot) => slot === newSlot).length;
+            restOld = shuffle(rest.filter((slot) => slot !== newSlot));
+        }
+
+        const prefix = restOld.slice(0, prefixLen);
+        const suffix = shuffle([
+            ...restOld.slice(prefixLen),
+            ...Array(newCount).fill(newSlot),
+        ]);
+
+        return [firstSlot, ...prefix, ...suffix].map(toHata);
+    }
+
+    /**
+     * 全レッスン分（14セット）を生成する。先頭の色が均等になるように配分。
+     */
+    function generateLessons(enabledOrder, janNum, mode) {
+        const allowNewAtStart = mode.startRule === "anywhere" || enabledOrder.length === 1;
+        const firstColorPoolSize = allowNewAtStart
+            ? enabledOrder.length
+            : enabledOrder.length - 1;
+
+        const firstSlots = createBalancedIndexArray(firstColorPoolSize, LESSON_IDS.length);
+        return firstSlots.map((firstSlot, index) => ({
+            uid: `lesson-${index}`,
+            label: LESSON_IDS[index],
+            flags: generateSingleLesson(enabledOrder, janNum, mode, firstSlot),
+        }));
+    }
+
+    // =========================================================================
+    // 設定の永続化（localStorage）
+    // =========================================================================
+
+    function sanitizeHataOrder(order) {
+        if (!Array.isArray(order)) return [...DEFAULT_ENABLED_HATA_ORDER];
+        const seen = new Set();
+        const valid = [];
+        for (const raw of order) {
+            const id = Number.parseInt(raw, 10);
+            if (Number.isInteger(id) && id >= 0 && id < HATA_BASE.length && !seen.has(id)) {
+                seen.add(id);
+                valid.push(id);
+            }
+        }
+        return valid.length > 0 ? valid : [...DEFAULT_ENABLED_HATA_ORDER];
+    }
+
+    function loadSettings() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) {
+                return {
+                    enabledHataOrder: [...DEFAULT_ENABLED_HATA_ORDER],
+                    janNum: DEFAULT_JAN_NUM,
+                };
+            }
+            const parsed = JSON.parse(raw);
+            const janNum = JAN_NUMS.includes(parsed.janNum) ? parsed.janNum : DEFAULT_JAN_NUM;
+            return {
+                enabledHataOrder: sanitizeHataOrder(parsed.enabledHataOrder),
+                janNum,
+            };
+        } catch {
+            return {
+                enabledHataOrder: [...DEFAULT_ENABLED_HATA_ORDER],
+                janNum: DEFAULT_JAN_NUM,
+            };
+        }
+    }
+
+    function saveSettings(enabledHataOrder, janNum) {
+        try {
+            localStorage.setItem(
+                STORAGE_KEY,
+                JSON.stringify({ enabledHataOrder, janNum })
+            );
+        } catch {
+            // プライベートブラウズ等で保存できない場合は無視
+        }
+    }
+
+    // =========================================================================
+    // アプリケーション状態
+    // =========================================================================
+
+    const initialSettings = loadSettings();
+
+    const state = {
+        enabledHataOrder: initialSettings.enabledHataOrder,
+        draftEnabledHataOrder: null,
+        janNum: initialSettings.janNum,
+        selectedModeIndex: null,
+        generatedJanNum: initialSettings.janNum,
+        lessons: [],
+        highlightedHataId: null,
+        highlightedLessonUids: new Set(),
+        isSettingsOpen: false,
+        isSortMode: false,
+    };
+
+    // =========================================================================
+    // DOM参照
+    // =========================================================================
+
+    const dom = {
+        hataColors: document.getElementById("hataColors"),
+        settingsButton: document.getElementById("settingsButton"),
+        settingsDrawer: document.getElementById("divHiddenHataColors"),
+        activeHataEditor: document.getElementById("activeHataEditor"),
+        inactiveHataEditor: document.getElementById("inactiveHataEditor"),
+        saveSettingsButton: document.getElementById("saveSettingsButton"),
+        cancelSettingsButton: document.getElementById("cancelSettingsButton"),
+        recoverSettingsButton: document.getElementById("recoverSettingsButton"),
+        janButtons: document.getElementById("janButtons"),
+        rensyuButtons: document.getElementById("rensyuButtons"),
+        hataLesson: document.getElementById("hataLesson"),
+        printLesson: document.getElementById("printLesson"),
+        refreshLesson: document.getElementById("refreshLesson"),
+        resetHighlightButton: document.getElementById("resetHighlightButton"),
+        toggleHandleButton: document.getElementById("toggleHandleButton"),
+    };
+
+    // =========================================================================
+    // 描画関数
+    // =========================================================================
+
+    function getJanColorClass(num) {
+        if (num === 10) return "fontOrange";
+        if (num >= 11 && num <= 15) return "fontBlue";
+        if (num >= 21 && num <= 25) return "fontGreen";
+        return "";
+    }
+
+    function renderActiveHataSummary() {
+        dom.hataColors.replaceChildren();
+        const lastIdx = state.enabledHataOrder.length - 1;
+
+        state.enabledHataOrder.forEach((hataId, idx) => {
+            const hata = HATA_BASE[hataId];
+            const chip = document.createElement("span");
+            chip.className = "hata-chip";
+            if (idx === lastIdx && state.enabledHataOrder.length > 1) {
+                chip.classList.add("is-newest");
+                chip.title = "新しいハタ";
+            }
+            chip.style.backgroundColor = hata.color;
+            chip.style.color = hata.fontColor;
+            chip.textContent = hata.displayName;
+
+            if (idx === lastIdx && state.enabledHataOrder.length > 1) {
+                const badge = document.createElement("span");
+                badge.className = "newest-badge";
+                badge.textContent = "新";
+                chip.appendChild(badge);
+            }
+            dom.hataColors.appendChild(chip);
+        });
+    }
+
+    function renderSettingsDrawer() {
+        dom.settingsButton.classList.toggle("hidden", state.isSettingsOpen);
+        dom.settingsDrawer.classList.toggle("hidden", !state.isSettingsOpen);
+        if (!state.isSettingsOpen || !state.draftEnabledHataOrder) return;
+
+        const activeIds = state.draftEnabledHataOrder;
+        const inactiveIds = HATA_BASE
+            .map((h) => h.id)
+            .filter((id) => !activeIds.includes(id));
+
+        dom.activeHataEditor.replaceChildren();
+        dom.inactiveHataEditor.replaceChildren();
+
+        activeIds.forEach((hataId, idx) => {
+            const hata = HATA_BASE[hataId];
+            const chip = document.createElement("div");
+            chip.className = "hata-editor-chip";
+            chip.draggable = true;
+            chip.dataset.hataId = String(hataId);
+            chip.dataset.zone = "active";
+            chip.style.backgroundColor = hata.color;
+            chip.style.color = hata.fontColor;
+
+            const label = document.createElement("span");
+            label.textContent = hata.displayName;
+            chip.appendChild(label);
+
+            if (idx === activeIds.length - 1 && activeIds.length > 1) {
+                const badge = document.createElement("span");
+                badge.className = "newest-badge";
+                badge.textContent = "新";
+                chip.appendChild(badge);
+            }
+
+            if (idx > 0) {
+                const leftBtn = document.createElement("button");
+                leftBtn.type = "button";
+                leftBtn.className = "chip-action-btn";
+                leftBtn.textContent = "←";
+                leftBtn.title = "左へ移動";
+                leftBtn.setAttribute("aria-label", `${hata.displayName}を左へ移動`);
+                leftBtn.addEventListener("click", () => moveDraftActiveHata(idx, idx - 1));
+                chip.appendChild(leftBtn);
+            }
+
+            if (idx < activeIds.length - 1) {
+                const rightBtn = document.createElement("button");
+                rightBtn.type = "button";
+                rightBtn.className = "chip-action-btn";
+                rightBtn.textContent = "→";
+                rightBtn.title = "右へ移動";
+                rightBtn.setAttribute("aria-label", `${hata.displayName}を右へ移動`);
+                rightBtn.addEventListener("click", () => moveDraftActiveHata(idx, idx + 1));
+                chip.appendChild(rightBtn);
+            }
+
+            if (activeIds.length > 1) {
+                const removeBtn = document.createElement("button");
+                removeBtn.type = "button";
+                removeBtn.className = "chip-action-btn";
+                removeBtn.textContent = "×";
+                removeBtn.title = "使わないハタに移動";
+                removeBtn.setAttribute("aria-label", `${hata.displayName}を外す`);
+                removeBtn.addEventListener("click", () => deactivateDraftHata(hataId));
+                chip.appendChild(removeBtn);
+            }
+
+            attachHataChipDragEvents(chip);
+            dom.activeHataEditor.appendChild(chip);
+        });
+
+        inactiveIds.forEach((hataId) => {
+            const hata = HATA_BASE[hataId];
+            const chip = document.createElement("div");
+            chip.className = "hata-editor-chip";
+            chip.draggable = true;
+            chip.dataset.hataId = String(hataId);
+            chip.dataset.zone = "inactive";
+            chip.style.backgroundColor = hata.color;
+            chip.style.color = hata.fontColor;
+            chip.title = "クリックまたはドラッグで使うハタに追加";
+
+            const label = document.createElement("span");
+            label.textContent = `+ ${hata.displayName}`;
+            chip.appendChild(label);
+
+            chip.addEventListener("click", () => activateDraftHata(hataId));
+            attachHataChipDragEvents(chip);
+            dom.inactiveHataEditor.appendChild(chip);
+        });
+    }
+
+    function renderJanButtons() {
+        dom.janButtons.replaceChildren();
+        JAN_NUMS.forEach((num) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = `janNumButton ${getJanColorClass(num)}`.trim();
+            if (num === state.janNum) {
+                btn.classList.add("active");
+            }
+            btn.textContent = `${num}回`;
+            btn.setAttribute("aria-pressed", String(num === state.janNum));
+            btn.addEventListener("click", () => {
+                state.janNum = num;
+                renderJanButtons();
+            });
+            dom.janButtons.appendChild(btn);
+        });
+    }
+
+    function renderLessonModeButtons() {
+        dom.rensyuButtons.replaceChildren();
+        LESSON_MODES.forEach((mode, index) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "lessonMode";
+            if (index === state.selectedModeIndex) {
+                btn.classList.add("active");
+            }
+            btn.textContent = mode.name;
+            btn.setAttribute("aria-pressed", String(index === state.selectedModeIndex));
+            btn.addEventListener("click", () => {
+                state.selectedModeIndex = index;
+                state.generatedJanNum = state.janNum;
+                saveSettings(state.enabledHataOrder, state.janNum);
+                regenerateLessons();
+            });
+            dom.rensyuButtons.appendChild(btn);
+        });
+    }
+
+    function renderToolbar() {
+        const hasLessons = state.lessons.length > 0;
+        const hasHighlight =
+            state.highlightedHataId !== null || state.highlightedLessonUids.size > 0;
+
+        dom.printLesson.classList.toggle("hidden", !hasLessons);
+        dom.refreshLesson.classList.toggle("hidden", !hasLessons);
+        dom.toggleHandleButton.classList.toggle("hidden", !hasLessons);
+        dom.resetHighlightButton.classList.toggle("hidden", !hasLessons || !hasHighlight);
+        dom.toggleHandleButton.setAttribute("aria-pressed", String(state.isSortMode));
+    }
+
+    function renderLessons() {
+        dom.hataLesson.replaceChildren();
+
+        if (state.lessons.length === 0) {
+            const empty = document.createElement("p");
+            empty.className = "empty-state";
+            empty.textContent = "上の「回数」と「練習モード」を選ぶと、14セット分のレッスン表が作成されます。";
+            dom.hataLesson.appendChild(empty);
+            renderToolbar();
+            return;
+        }
+
+        const list = document.createElement("ul");
+        list.id = "sortableLesson";
+        list.className = "lesson-list";
+        if (state.isSortMode) {
+            list.classList.add("sort-mode");
+        }
+
+        const highlightedId = state.highlightedHataId;
+
+        state.lessons.forEach((lesson, rowIndex) => {
+            const li = document.createElement("li");
+            li.className = "lesson-item";
+            if (rowIndex >= PRINT_LESSON_NUM) {
+                li.classList.add("noprint");
+            }
+            li.dataset.rowIndex = String(rowIndex);
+            li.draggable = state.isSortMode;
+            if (state.isSortMode) {
+                attachLessonRowDragEvents(li, rowIndex);
+            }
+
+            const table = document.createElement("table");
+            table.className = "lesson";
+            if (state.highlightedLessonUids.has(lesson.uid)) {
+                table.classList.add("highlight");
+            }
+
+            const tbody = document.createElement("tbody");
+            const numTr = document.createElement("tr");
+            numTr.className = "trLessonNum";
+            const hataTr = document.createElement("tr");
+            hataTr.className = "trHata";
+            const kakikomiTr = document.createElement("tr");
+            kakikomiTr.className = "trKakikomi";
+
+            // 左端のレッスン番号・印刷用日時欄
+            const numCell = document.createElement("td");
+            numCell.rowSpan = 3;
+            numCell.className = "tdlessonNum";
+
+            const numBtn = document.createElement("button");
+            numBtn.type = "button";
+            numBtn.className = "lessonNum";
+            numBtn.textContent = lesson.label;
+            numBtn.title = "クリックでこの行を強調表示";
+            numBtn.addEventListener("click", () => toggleLessonHighlight(lesson.uid));
+            numCell.appendChild(numBtn);
+
+            const dateDiv = document.createElement("div");
+            dateDiv.className = "divDateTime";
+            dateDiv.innerHTML = DATE_TIME_HTML;
+            numCell.appendChild(dateDiv);
+            numTr.appendChild(numCell);
+
+            // 各列（最大25列、janNum以降は印刷用の空欄）
+            for (let col = 0; col < MAX_JAN_NUM; col++) {
+                if (col < lesson.flags.length) {
+                    const hata = lesson.flags[col];
+                    const isMatch = highlightedId === hata.id;
+                    const isDimmed = highlightedId !== null && !isMatch;
+
+                    const janTd = document.createElement("td");
+                    janTd.className = "tdJanNum";
+                    janTd.textContent = String(col + 1);
+                    if (isDimmed) janTd.classList.add("transparent");
+                    if (isMatch) {
+                        janTd.classList.add("highlight");
+                        janTd.style.backgroundColor = hata.color;
+                        janTd.style.color = hata.fontColor;
+                    }
+                    numTr.appendChild(janTd);
+
+                    const hataTd = document.createElement("td");
+                    hataTd.className = "tdHata";
+                    hataTd.style.backgroundColor = hata.color;
+                    hataTd.style.color = hata.fontColor;
+                    if (isDimmed) hataTd.classList.add("transparent");
+                    if (isMatch) hataTd.classList.add("highlight");
+                    hataTd.title = `${hata.displayName}を強調表示`;
+                    hataTd.addEventListener("click", () => toggleHataHighlight(hata.id));
+
+                    const mask = document.createElement("div");
+                    mask.className = "mask";
+                    mask.textContent = hata.displayName;
+                    hataTd.appendChild(mask);
+                    hataTr.appendChild(hataTd);
+                } else {
+                    const spaceNumTd = document.createElement("td");
+                    spaceNumTd.className = "tdJanNum tdSpace";
+                    spaceNumTd.textContent = String(col + 1);
+                    numTr.appendChild(spaceNumTd);
+
+                    const spaceHataTd = document.createElement("td");
+                    spaceHataTd.className = "tdHata tdSpace";
+                    hataTr.appendChild(spaceHataTd);
+                }
+
+                kakikomiTr.appendChild(document.createElement("td"));
+            }
+
+            // 並べ替えハンドル列
+            const handleTd = document.createElement("td");
+            handleTd.rowSpan = 2;
+            handleTd.className = "tdHandle";
+
+            const handleControls = document.createElement("div");
+            handleControls.className = "handle-controls";
+
+            const grip = document.createElement("span");
+            grip.className = "drag-grip";
+            grip.textContent = "⠿";
+            grip.title = "ドラッグして並べ替え";
+            handleControls.appendChild(grip);
+
+            const upBtn = document.createElement("button");
+            upBtn.type = "button";
+            upBtn.className = "move-row-btn";
+            upBtn.textContent = "↑";
+            upBtn.disabled = rowIndex === 0;
+            upBtn.setAttribute("aria-label", `${lesson.label}を上に移動`);
+            upBtn.addEventListener("click", () => moveLessonRow(rowIndex, rowIndex - 1));
+            handleControls.appendChild(upBtn);
+
+            const downBtn = document.createElement("button");
+            downBtn.type = "button";
+            downBtn.className = "move-row-btn";
+            downBtn.textContent = "↓";
+            downBtn.disabled = rowIndex === state.lessons.length - 1;
+            downBtn.setAttribute("aria-label", `${lesson.label}を下に移動`);
+            downBtn.addEventListener("click", () => moveLessonRow(rowIndex, rowIndex + 1));
+            handleControls.appendChild(downBtn);
+
+            handleTd.appendChild(handleControls);
+            numTr.appendChild(handleTd);
+
+            tbody.append(numTr, hataTr, kakikomiTr);
+            table.appendChild(tbody);
+            li.appendChild(table);
+            list.appendChild(li);
+        });
+
+        dom.hataLesson.appendChild(list);
+        renderToolbar();
+    }
+
+    // =========================================================================
+    // 状態更新アクション
+    // =========================================================================
+
+    function regenerateLessons() {
+        if (state.selectedModeIndex === null) return;
+        const mode = LESSON_MODES[state.selectedModeIndex];
+        state.lessons = generateLessons(state.enabledHataOrder, state.generatedJanNum, mode);
+        state.highlightedHataId = null;
+        state.highlightedLessonUids.clear();
+        renderLessonModeButtons();
+        renderLessons();
+    }
+
+    function toggleHataHighlight(hataId) {
+        state.highlightedHataId = state.highlightedHataId === hataId ? null : hataId;
+        renderLessons();
+    }
+
+    function toggleLessonHighlight(uid) {
+        if (state.highlightedLessonUids.has(uid)) {
+            state.highlightedLessonUids.delete(uid);
+        } else {
+            state.highlightedLessonUids.add(uid);
+        }
+        renderLessons();
+    }
+
+    function resetAllHighlights() {
+        state.highlightedHataId = null;
+        state.highlightedLessonUids.clear();
+        renderLessons();
+    }
+
+    function moveLessonRow(fromIndex, toIndex) {
+        if (
+            fromIndex === toIndex ||
+            toIndex < 0 ||
+            toIndex >= state.lessons.length
+        ) {
+            return;
+        }
+        const [moved] = state.lessons.splice(fromIndex, 1);
+        state.lessons.splice(toIndex, 0, moved);
+        renderLessons();
+    }
+
+    function moveDraftActiveHata(fromIndex, toIndex) {
+        const list = state.draftEnabledHataOrder;
+        if (!list || fromIndex === toIndex || toIndex < 0 || toIndex >= list.length) {
+            return;
+        }
+        const [moved] = list.splice(fromIndex, 1);
+        list.splice(toIndex, 0, moved);
+        renderSettingsDrawer();
+    }
+
+    function activateDraftHata(hataId, insertIndex = null) {
+        const list = state.draftEnabledHataOrder;
+        if (!list) return;
+        const existingIdx = list.indexOf(hataId);
+        if (existingIdx !== -1) {
+            list.splice(existingIdx, 1);
+        }
+        if (insertIndex === null || insertIndex >= list.length) {
+            list.push(hataId);
+        } else {
+            list.splice(insertIndex, 0, hataId);
+        }
+        renderSettingsDrawer();
+    }
+
+    function deactivateDraftHata(hataId) {
+        const list = state.draftEnabledHataOrder;
+        if (!list || list.length <= 1) return;
+        state.draftEnabledHataOrder = list.filter((id) => id !== hataId);
+        renderSettingsDrawer();
+    }
+
+    // =========================================================================
+    // ドラッグ&ドロップ（色設定 & レッスン並べ替え）
+    // =========================================================================
+
+    let draggedHataId = null;
+
+    function attachHataChipDragEvents(chip) {
+        chip.addEventListener("dragstart", (e) => {
+            draggedHataId = Number.parseInt(chip.dataset.hataId, 10);
+            chip.classList.add("is-dragging");
+            if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", String(draggedHataId));
+            }
+        });
+
+        chip.addEventListener("dragend", () => {
+            draggedHataId = null;
+            chip.classList.remove("is-dragging");
+            dom.activeHataEditor.classList.remove("is-dragover");
+            dom.inactiveHataEditor.classList.remove("is-dragover");
+        });
+
+        chip.addEventListener("dragover", (e) => {
+            if (draggedHataId === null || chip.dataset.zone !== "active") return;
+            e.preventDefault();
+        });
+
+        chip.addEventListener("drop", (e) => {
+            if (draggedHataId === null || chip.dataset.zone !== "active") return;
+            e.preventDefault();
+            e.stopPropagation();
+            const targetId = Number.parseInt(chip.dataset.hataId, 10);
+            if (targetId === draggedHataId) return;
+            const list = state.draftEnabledHataOrder;
+            const targetIdx = list.indexOf(targetId);
+            activateDraftHata(draggedHataId, targetIdx);
+        });
+    }
+
+    function setupDropZone(zoneEl, zoneType) {
+        zoneEl.addEventListener("dragover", (e) => {
+            if (draggedHataId === null) return;
+            e.preventDefault();
+            zoneEl.classList.add("is-dragover");
+        });
+
+        zoneEl.addEventListener("dragleave", (e) => {
+            if (!zoneEl.contains(e.relatedTarget)) {
+                zoneEl.classList.remove("is-dragover");
+            }
+        });
+
+        zoneEl.addEventListener("drop", (e) => {
+            if (draggedHataId === null) return;
+            e.preventDefault();
+            zoneEl.classList.remove("is-dragover");
+            if (zoneType === "active") {
+                activateDraftHata(draggedHataId);
+            } else {
+                deactivateDraftHata(draggedHataId);
+            }
+        });
+    }
+
+    let draggedRowIndex = null;
+
+    function attachLessonRowDragEvents(li, rowIndex) {
+        li.addEventListener("dragstart", (e) => {
+            draggedRowIndex = rowIndex;
+            li.classList.add("is-dragging");
+            if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", String(rowIndex));
+            }
+        });
+
+        li.addEventListener("dragend", () => {
+            draggedRowIndex = null;
+            li.classList.remove("is-dragging");
+        });
+
+        li.addEventListener("dragover", (e) => {
+            if (draggedRowIndex === null || draggedRowIndex === rowIndex) return;
+            e.preventDefault();
+            li.classList.add("is-dragover");
+        });
+
+        li.addEventListener("dragleave", () => {
+            li.classList.remove("is-dragover");
+        });
+
+        li.addEventListener("drop", (e) => {
+            if (draggedRowIndex === null || draggedRowIndex === rowIndex) return;
+            e.preventDefault();
+            li.classList.remove("is-dragover");
+            moveLessonRow(draggedRowIndex, rowIndex);
+        });
+    }
+
+    // =========================================================================
+    // イベント登録・初期化
+    // =========================================================================
+
+    function bindEvents() {
+        dom.settingsButton.addEventListener("click", () => {
+            state.draftEnabledHataOrder = [...state.enabledHataOrder];
+            state.isSettingsOpen = true;
+            renderSettingsDrawer();
+        });
+
+        dom.saveSettingsButton.addEventListener("click", () => {
+            state.enabledHataOrder = sanitizeHataOrder(state.draftEnabledHataOrder);
+            state.draftEnabledHataOrder = null;
+            state.isSettingsOpen = false;
+            saveSettings(state.enabledHataOrder, state.janNum);
+            renderActiveHataSummary();
+            renderSettingsDrawer();
+            if (state.selectedModeIndex !== null) {
+                regenerateLessons();
+            }
+        });
+
+        dom.cancelSettingsButton.addEventListener("click", () => {
+            state.draftEnabledHataOrder = null;
+            state.isSettingsOpen = false;
+            renderSettingsDrawer();
+        });
+
+        dom.recoverSettingsButton.addEventListener("click", () => {
+            state.enabledHataOrder = [...DEFAULT_ENABLED_HATA_ORDER];
+            state.draftEnabledHataOrder = null;
+            state.isSettingsOpen = false;
+            saveSettings(state.enabledHataOrder, state.janNum);
+            renderActiveHataSummary();
+            renderSettingsDrawer();
+            if (state.selectedModeIndex !== null) {
+                regenerateLessons();
+            }
+        });
+
+        dom.printLesson.addEventListener("click", () => window.print());
+
+        dom.refreshLesson.addEventListener("click", () => {
+            state.janNum = state.generatedJanNum;
+            renderJanButtons();
+            regenerateLessons();
+        });
+
+        dom.resetHighlightButton.addEventListener("click", resetAllHighlights);
+
+        dom.toggleHandleButton.addEventListener("click", () => {
+            state.isSortMode = !state.isSortMode;
+            renderLessons();
+        });
+
+        setupDropZone(dom.activeHataEditor, "active");
+        setupDropZone(dom.inactiveHataEditor, "inactive");
+    }
+
+    function init() {
+        bindEvents();
+        renderActiveHataSummary();
+        renderSettingsDrawer();
+        renderJanButtons();
+        renderLessonModeButtons();
+        renderLessons();
+    }
+
+    init();
+})();

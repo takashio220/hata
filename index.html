@@ -1,44 +1,88 @@
 <!DOCTYPE html>
-<html>
+<html lang="ja">
 <head>
-    <meta charset='utf-8' />
-    <meta http-equiv='X-UA-Compatible' content='IE=edge' />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>はたのページ</title>
-    <meta name='viewport' content='width=device-width, initial-scale=1' />
-    <meta http-equiv="Content-Style-Type" content="text/css" />
-    <link href="hata.css" rel="stylesheet" type="text/css" media="screen" />
-    <link href="print.css" rel="stylesheet" type="text/css" media="print" />
-    <script type="text/javascript" src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script type="text/javascript" src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
-    <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/jquery-cookie/1.4.1/jquery.cookie.min.js"></script>
-    <script type="text/javascript" src='lib/mt.js'></script>
-    <script type="text/javascript" src='lib/jquery.ui.sortable-animation.js'></script>
-    <script type="text/javascript" src='hata.js'></script>
-    <script type="text/javascript" src='https://cdnjs.cloudflare.com/ajax/libs/jqueryui-touch-punch/0.2.3/jquery.ui.touch-punch.min.js'></script>
+    <link href="hata.css" rel="stylesheet" media="screen" />
+    <link href="print.css" rel="stylesheet" media="print" />
+    <script defer src="hata.js"></script>
 </head>
 <body>
-<section>
-    <h1 id="h1screen">はたのページ</h1>
-    <!--<div id="menuControl"><button type='button' id='toggleMainMenu'><img src="images/up.svg" id="toggleMainMenuChevron" /></button></div>-->
-    <h1 id="h1print">ハタの記録</h1>
-    <div id="divNameNo"><span class="underline">お子さまの名前&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;（&emsp;&emsp;&emsp;歳&emsp;&emsp;&emsp;か月）</span>&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;<span class="underline">No.&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;</span></div>
-    <div id="mainMenu">
-        <div id="lessonMaker">
-            <div id="divhataColors"><span id="hataColors" class="sortable_hataSettings"></span> <button type='button' id='settingsButton' class="hataSettingsButton">色を変更...</button></div>
-            <div id="divHiddenHataColors" class="hidden"><p>使い方：練習で使うハタを上に移動します。一番右＝新しいハタにします。<br />練習で使わないハタは下に移動できます。設定はブラウザに180日間保存されます。</p><span id="hiddenHataColors" class="sortable_hataSettings"></span> <button type='button' id='saveSettingsButton' class="hataSettingsButton">保存して閉じる</button> <button type='button' id='recoverSettingsButton' class="hataSettingsButton">初期状態に戻す</button></div>
-            <div id="janButtons"></div>
-            <div id="rensyuButtons"></div>
+<main class="page">
+    <header class="app-header">
+        <div class="header-title-row">
+            <h1 id="h1screen">はたのページ</h1>
+            <div id="submenu" class="toolbar" role="toolbar" aria-label="レッスン操作">
+                <button type="button" id="printLesson" class="icon-button hidden" title="A4横で印刷" aria-label="印刷">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>
+                    <span>印刷</span>
+                </button>
+                <button type="button" id="refreshLesson" class="icon-button hidden" title="同じ条件でレッスンを作り直す" aria-label="作り直す">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>
+                    <span>作り直す</span>
+                </button>
+                <button type="button" id="resetHighlightButton" class="icon-button hidden" title="強調表示を解除する" aria-label="強調解除">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>
+                    <span>強調解除</span>
+                </button>
+                <button type="button" id="toggleHandleButton" class="icon-button hidden" title="レッスンの並べ替えを切り替え" aria-label="並べ替え" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg>
+                    <span>並べ替え</span>
+                </button>
+            </div>
         </div>
-        <!-- <div id="playButtons" class="hidden">音を再生する：</div> -->
-    </div>
-    <div id="submenu">
-        <span id="buttonPrint" class="hidden"><button type="button" class="buttonImg" id='printLesson'><img src="images/print.svg" class="submenu_icon" alt="印刷" /></button></span>
-        <span id="buttonReflesh" class="hidden"><button type="button" class="buttonImg" id='refleshLesson'><img src="images/reflesh.svg" class="submenu_icon" alt="レッスンを作り直す" /></button></span>
-        <span id="buttonResetHighlight" class="hidden"><button type='button' class="buttonImg" id='resetHighlightButton'><img src="images/face.svg" class="submenu_icon" alt="強調表示を解除する" /></button></span>
-        <span id="buttonToggleHandle" class="hidden"><button type='button' class="buttonImg" id='toggleHandleButton'><img src="images/sort.svg" class="submenu_icon" alt="並べ替えボタン切り替え" /></button></span>
-        <!-- <span id="buttonTogglePlay"><button type='button' class="buttonImg" id='togglePlay'><img src="images/volume.svg" class="submenu_icon" alt="音を鳴らすボタンを表示" /></button></span> -->
-    </div>
-    <div id="hataLesson"></div>
-</section>
+
+        <div class="print-header">
+            <h1 id="h1print">ハタの記録</h1>
+            <div id="divNameNo">
+                <span class="underline">お子さまの名前&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;（&emsp;&emsp;&emsp;歳&emsp;&emsp;&emsp;か月）</span>&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;<span class="underline">No.&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;</span>
+            </div>
+        </div>
+    </header>
+
+    <section id="mainMenu" class="control-panel" aria-label="レッスン設定">
+        <div class="control-group">
+            <div class="control-row">
+                <span class="control-label">使うハタ</span>
+                <div id="hataColors" class="hata-chip-list" aria-label="練習で使うハタ"></div>
+                <button type="button" id="settingsButton" class="secondary-button">色を変更...</button>
+            </div>
+
+            <div id="divHiddenHataColors" class="settings-drawer hidden" aria-label="ハタの色設定">
+                <p class="settings-help">
+                    練習で使うハタを上に並べます（<strong>一番右 ＝ 新しいハタ</strong>）。ドラッグ&amp;ドロップ、またはクリック・矢印ボタンで移動できます。設定はこのブラウザに自動保存されます。
+                </p>
+                <div class="settings-section">
+                    <div class="settings-section-label">使うハタ（左から順・右端が新しいハタ）</div>
+                    <div id="activeHataEditor" class="hata-dropzone" data-zone="active"></div>
+                </div>
+                <div class="settings-section">
+                    <div class="settings-section-label">使わないハタ（クリックまたはドラッグで追加）</div>
+                    <div id="inactiveHataEditor" class="hata-dropzone" data-zone="inactive"></div>
+                </div>
+                <div class="settings-actions">
+                    <button type="button" id="saveSettingsButton" class="primary-button">保存して閉じる</button>
+                    <button type="button" id="cancelSettingsButton" class="secondary-button">キャンセル</button>
+                    <button type="button" id="recoverSettingsButton" class="ghost-button">初期状態に戻す</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="control-group control-row">
+            <span class="control-label">回数</span>
+            <div id="janButtons" class="button-group" role="group" aria-label="じゃーんの回数"></div>
+        </div>
+
+        <div class="control-group control-row">
+            <span class="control-label">練習モード</span>
+            <div id="rensyuButtons" class="button-group" role="group" aria-label="練習モード"></div>
+        </div>
+    </section>
+
+    <section id="hataLesson" class="lesson-container" aria-label="レッスン一覧">
+        <p class="empty-state">上の「回数」と「練習モード」を選ぶと、14セット分のレッスン表が作成されます。</p>
+    </section>
+</main>
 </body>
 </html>
